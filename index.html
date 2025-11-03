@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Split View Submarine Simulation</title>
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #001f33;
+    display: flex;
+  }
+  canvas {
+    display: block;
+    width: 50vw;
+    height: 100vh;
+  }
+</style>
+</head>
+<body>
+<canvas id="sideView"></canvas>
+<canvas id="topView"></canvas>
+<script>
+// Canvas setup
+const sideCanvas = document.getElementById('sideView');
+const topCanvas = document.getElementById('topView');
+const sideCtx = sideCanvas.getContext('2d');
+const topCtx = topCanvas.getContext('2d');
+
+function resize() {
+  sideCanvas.width = window.innerWidth / 2;
+  topCanvas.width = window.innerWidth / 2;
+  sideCanvas.height = window.innerHeight;
+  topCanvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Load submarine images
+const subSide = new Image();
+subSide.src = 'submarine_sv.png';
+const subTop = new Image();
+subTop.src = 'submarine_tv.png';
+
+// Submarine properties
+const sub = {
+  x: topCanvas.width / 2,
+  y: topCanvas.height / 2,
+  depth: sideCanvas.height / 2,
+  width: 240, // enlarged size
+  height: 120,
+  speed: 4,
+  tilt: 0,
+  angle: 0
+};
+
+// Key states
+const keys = {
+  KeyW: false,
+  KeyS: false,
+  KeyA: false,
+  KeyD: false,
+  ArrowUp: false,
+  ArrowDown: false
+};
+
+window.addEventListener('keydown', (e) => {
+  if (e.code in keys) keys[e.code] = true;
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code in keys) keys[e.code] = false;
+});
+
+// Bubbles for side view
+let bubbles = [];
+function createBubble() {
+  bubbles.push({
+    x: Math.random() * sideCanvas.width,
+    y: sideCanvas.height + 20,
+    radius: Math.random() * 3 + 2,
+    speed: Math.random() * 1 + 0.5
+  });
+}
+
+function drawBubbles(ctx) {
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  for (let b of bubbles) {
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function updateBubbles() {
+  for (let b of bubbles) b.y -= b.speed;
+  bubbles = bubbles.filter(b => b.y + b.radius > 0);
+  if (Math.random() < 0.1) createBubble();
+}
+
+function updateSubmarine() {
+  // Rotation control (A/D)
+  if (keys.KeyA) sub.angle -= 0.05;
+  if (keys.KeyD) sub.angle += 0.05;
+
+  // Forward/backward (W/S)
+  if (keys.KeyW) {
+    sub.x += Math.cos(sub.angle) * sub.speed;
+    sub.y += Math.sin(sub.angle) * sub.speed;
+  }
+  if (keys.KeyS) {
+    sub.x -= Math.cos(sub.angle) * sub.speed;
+    sub.y -= Math.sin(sub.angle) * sub.speed;
+  }
+
+  // Depth control (ArrowUp/ArrowDown)
+  if (keys.ArrowUp) {
+    sub.depth -= sub.speed;
+    sub.tilt = -0.15;
+  } else if (keys.ArrowDown) {
+    sub.depth += sub.speed;
+    sub.tilt = 0.15;
+  } else {
+    sub.tilt *= 0.9;
+  }
+
+  // Limit boundaries
+  if (sub.depth < 0) sub.depth = 0;
+  if (sub.depth + sub.height > sideCanvas.height) sub.depth = sideCanvas.height - sub.height;
+  if (sub.x < 0) sub.x = 0;
+  if (sub.y < 0) sub.y = 0;
+  if (sub.x > topCanvas.width) sub.x = topCanvas.width;
+  if (sub.y > topCanvas.height) sub.y = topCanvas.height;
+}
+
+function drawSideView() {
+  sideCtx.fillStyle = '#001f33';
+  sideCtx.fillRect(0, 0, sideCanvas.width, sideCanvas.height);
+
+  // Draw seafloor
+  sideCtx.fillStyle = '#003a44';
+  sideCtx.fillRect(0, sideCanvas.height - 20, sideCanvas.width, 20);
+
+  drawBubbles(sideCtx);
+
+  sideCtx.save();
+  sideCtx.translate(sub.x / 2, sub.depth + sub.height / 2);
+  sideCtx.rotate(sub.tilt);
+  sideCtx.drawImage(subSide, -sub.width / 2, -sub.height / 2, sub.width, sub.height);
+  sideCtx.restore();
+}
+
+function drawTopView() {
+  topCtx.fillStyle = '#002244';
+  topCtx.fillRect(0, 0, topCanvas.width, topCanvas.height);
+
+  topCtx.save();
+  topCtx.translate(sub.x, sub.y);
+  topCtx.rotate(sub.angle);
+  topCtx.drawImage(subTop, -sub.width / 2, -sub.height / 2, sub.width, sub.height);
+  topCtx.restore();
+}
+
+function animate() {
+  updateSubmarine();
+  updateBubbles();
+  drawSideView();
+  drawTopView();
+  requestAnimationFrame(animate);
+}
+
+Promise.all([
+  new Promise(r => subSide.onload = r),
+  new Promise(r => subTop.onload = r)
+]).then(animate);
+</script>
+</body>
+</html>

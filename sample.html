@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Submarine Simulation (Top + Side View)</title>
+<style>
+  body {
+    margin: 0;
+    background-color: #001f3f;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+  canvas {
+    flex: 1;
+    background: linear-gradient(#003366, #001f3f);
+  }
+  #sideView {
+    border-right: 2px solid #003;
+  }
+</style>
+</head>
+<body>
+  <canvas id="sideView"></canvas>
+  <canvas id="topView"></canvas>
+
+  <script>
+    const sideCanvas = document.getElementById('sideView');
+    const topCanvas = document.getElementById('topView');
+    const sideCtx = sideCanvas.getContext('2d');
+    const topCtx = topCanvas.getContext('2d');
+
+    function resize() {
+      sideCanvas.width = window.innerWidth / 2;
+      sideCanvas.height = window.innerHeight;
+      topCanvas.width = window.innerWidth / 2;
+      topCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const subSide = new Image();
+    subSide.src = 'submarine_sv.png';
+    const subTop = new Image();
+    subTop.src = 'submarine_tv.png';
+
+    let submarine = {
+      x: 200,    // horizontal position
+      y: 200,    // forward/back (for top view)
+      depth: 200, // vertical position (side view)
+      angle: 0,  // heading in radians
+      speed: 2
+    };
+
+    const keys = {};
+    window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+    window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+    function update() {
+      // Rotation left/right (A/D)
+      if (keys['a']) submarine.angle -= 0.05;
+      if (keys['d']) submarine.angle += 0.05;
+
+      // Forward/back (W/S)
+      if (keys['w']) {
+        submarine.x += Math.cos(submarine.angle) * submarine.speed;
+        submarine.y += Math.sin(submarine.angle) * submarine.speed;
+      }
+      if (keys['s']) {
+        submarine.x -= Math.cos(submarine.angle) * submarine.speed;
+        submarine.y -= Math.sin(submarine.angle) * submarine.speed;
+      }
+
+      // Vertical up/down (Arrow keys)
+      if (keys['arrowup']) submarine.depth -= submarine.speed;
+      if (keys['arrowdown']) submarine.depth += submarine.speed;
+
+      // Limit depth and keep in bounds
+      submarine.depth = Math.max(50, Math.min(sideCanvas.height - 50, submarine.depth));
+      submarine.x = Math.max(50, Math.min(topCanvas.width - 50, submarine.x));
+      submarine.y = Math.max(50, Math.min(topCanvas.height - 50, submarine.y));
+    }
+
+    function drawSideView() {
+      sideCtx.clearRect(0, 0, sideCanvas.width, sideCanvas.height);
+
+      // Seafloor
+      sideCtx.fillStyle = '#003300';
+      sideCtx.fillRect(0, sideCanvas.height - 40, sideCanvas.width, 40);
+
+      // Draw submarine (side view)
+      sideCtx.save();
+      const subSize = 100;
+      sideCtx.drawImage(
+        subSide,
+        submarine.x - subSize / 2,
+        submarine.depth - subSize / 2,
+        subSize,
+        subSize
+      );
+      sideCtx.restore();
+    }
+
+    function drawTopView() {
+      topCtx.clearRect(0, 0, topCanvas.width, topCanvas.height);
+
+      // Ocean grid
+      topCtx.strokeStyle = 'rgba(255,255,255,0.05)';
+      for (let i = 0; i < topCanvas.width; i += 50) {
+        topCtx.beginPath();
+        topCtx.moveTo(i, 0);
+        topCtx.lineTo(i, topCanvas.height);
+        topCtx.stroke();
+      }
+      for (let j = 0; j < topCanvas.height; j += 50) {
+        topCtx.beginPath();
+        topCtx.moveTo(0, j);
+        topCtx.lineTo(topCanvas.width, j);
+        topCtx.stroke();
+      }
+
+      // Draw submarine (top view)
+      const subSize = 100;
+      topCtx.save();
+      topCtx.translate(submarine.x, submarine.y);
+      topCtx.rotate(submarine.angle);
+      topCtx.drawImage(subTop, -subSize / 2, -subSize / 2, subSize, subSize);
+      topCtx.restore();
+    }
+
+    function animate() {
+      update();
+      drawSideView();
+      drawTopView();
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
